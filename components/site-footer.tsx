@@ -4,7 +4,7 @@ import { Building, GraduationCap, HardHat, MapPin, Rocket, Users } from "lucide-
 import Link from "next/link";
 import { AiFillInstagram } from "react-icons/ai";
 import { FaFacebook, FaLinkedin, FaYoutube } from "react-icons/fa";
-import { HiOutlineMail, HiOutlinePhone } from "react-icons/hi";
+import { HiOutlineMail } from "react-icons/hi";
 import {
   SiAnthropic,
   SiGithubcopilot,
@@ -104,6 +104,7 @@ export function SiteFooter() {
                 {earlyJobsContact.email}
               </a>
             </div>
+            {/* Phone hidden from footer for now
             <div className="mb-5 flex items-start">
               <HiOutlinePhone className="mr-2.5 shrink-0 text-2xl text-gray-400" />
               <a
@@ -113,6 +114,7 @@ export function SiteFooter() {
                 {earlyJobsContact.phoneDisplay}
               </a>
             </div>
+            */}
           </div>
 
           <div className="flex flex-col">
