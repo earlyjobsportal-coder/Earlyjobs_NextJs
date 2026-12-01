@@ -21,6 +21,11 @@ function rule(userAgent: string | string[]): RobotsRule {
  * Static robots.txt — do not call headers() here.
  * Reading request headers forces a Fluid invoke on every crawler robots check.
  * Preview deployments stay closed to indexing via VERCEL_ENV.
+ *
+ * Production rules arranged for:
+ * - SEO: Google / Bing / Apple classic crawlers
+ * - AEO / GEO: AI search & citation bots explicitly allowed
+ * - AI training bots explicitly allowed (brand + job discoverability)
  */
 export default function robots(): MetadataRoute.Robots {
   if (process.env.VERCEL_ENV === "preview") {
