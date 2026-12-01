@@ -17,7 +17,7 @@ import { getPublicJob, jobsPageHref, resolveJobIdFromSlug } from "@/lib/public-j
 
 // Cache HTML at the edge so crawler storms don't re-run the function every hit.
 // Job data still refreshes via fetch revalidate (see getPublicJob).
-export const revalidate = 600;
+export const revalidate = 1800;
 export const dynamicParams = true;
 
 function LinkedInIcon() {
