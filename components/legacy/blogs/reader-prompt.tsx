@@ -54,8 +54,8 @@ export function BlogReaderPrompt({
     event.preventDefault();
     const trimmedName = name.trim();
     const trimmedEmail = email.trim();
-    if (intent !== "job" && intent !== "hiring") {
-      setError("Select whether you are looking for a job or hiring.");
+    if (intent !== "job" && intent !== "hiring" && intent !== "others") {
+      setError("Select looking for job, looking for hiring, or others.");
       return;
     }
     if (!trimmedName) {
@@ -116,11 +116,12 @@ export function BlogReaderPrompt({
         <form className="mt-4 space-y-3" onSubmit={onSubmit}>
           <fieldset>
             <legend className="sr-only">Looking for a job, or hiring?</legend>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid gap-2">
               {(
                 [
-                  ["job", "Looking for a job"],
-                  ["hiring", "Hiring"],
+                  ["job", "Looking for job"],
+                  ["hiring", "Looking for hiring"],
+                  ["others", "Others"],
                 ] as const
               ).map(([value, label]) => {
                 const selected = intent === value;

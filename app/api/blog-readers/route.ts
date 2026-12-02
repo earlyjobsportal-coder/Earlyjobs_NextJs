@@ -18,7 +18,8 @@ export async function POST(request: Request) {
   const phone = String(body.phone ?? "").trim();
   const email = String(body.email ?? "").trim();
   const slug = String(body.slug ?? "").trim();
-  const intent = body.intent === "job" || body.intent === "hiring" ? body.intent : "";
+  const intent =
+    body.intent === "job" || body.intent === "hiring" || body.intent === "others" ? body.intent : "";
 
   if (!name || !phoneCode || !phone || !email || !slug || !intent) {
     return NextResponse.json({ ok: false, error: "Missing required fields." }, { status: 400 });
