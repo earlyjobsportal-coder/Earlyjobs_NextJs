@@ -98,7 +98,7 @@ export function BlogReaderPrompt({
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${formId}-title`}
-        className="relative w-full max-w-sm rounded-2xl bg-white p-5 text-neutral-950 shadow-lg"
+        className="relative w-full max-w-md rounded-2xl bg-white p-5 text-neutral-950 shadow-lg"
       >
         <button
           type="button"
@@ -116,7 +116,7 @@ export function BlogReaderPrompt({
         <form className="mt-4 space-y-3" onSubmit={onSubmit}>
           <fieldset>
             <legend className="sr-only">Looking for a job, or hiring?</legend>
-            <div className="grid gap-2">
+            <div className="grid grid-cols-3 gap-2">
               {(
                 [
                   ["job", "Looking for job"],
@@ -128,7 +128,7 @@ export function BlogReaderPrompt({
                 return (
                   <label
                     key={value}
-                    className={`flex h-11 cursor-pointer items-center justify-center rounded-xl border px-2 text-center text-sm font-medium ${
+                    className={`flex h-11 cursor-pointer items-center justify-center rounded-xl border px-1 text-center text-[11px] font-medium leading-tight ${
                       selected
                         ? "border-orange-500 bg-orange-50 text-orange-700"
                         : "border-black/10 bg-[#fafafa] text-neutral-600 hover:border-neutral-300"
