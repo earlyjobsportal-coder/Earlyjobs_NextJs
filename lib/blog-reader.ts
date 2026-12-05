@@ -9,6 +9,7 @@ export type BlogReaderPayload = {
   email: string;
   slug: string;
   intent: BlogReaderIntent;
+  origin: "earlyjobs";
 };
 
 export function hasSavedBlogReader() {

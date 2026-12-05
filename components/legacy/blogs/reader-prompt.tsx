@@ -81,6 +81,7 @@ export function BlogReaderPrompt({
         email: trimmedEmail,
         slug,
         intent,
+        origin: "earlyjobs",
       });
       markBlogReaderSaved();
       setEligible(false);

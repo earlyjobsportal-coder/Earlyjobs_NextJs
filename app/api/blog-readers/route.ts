@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     response = await fetch(LEAD_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, phoneCode, phone, email, slug, intent }),
+      body: JSON.stringify({ name, phoneCode, phone, email, slug, intent, origin: "earlyjobs" }),
     });
   } catch {
     return NextResponse.json({ ok: false, error: "Could not save your details." }, { status: 502 });
