@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import Select, { type StylesConfig } from "react-select";
-
-const COUNTRY_CODES_URL = "https://countriesnow.space/api/v0.1/countries/codes";
+import AsyncSelect from "react-select/async";
+import type { StylesConfig } from "react-select";
 
 export type CountryCodeOption = {
   value: string;
@@ -13,8 +12,15 @@ export type CountryCodeOption = {
   flag: string;
 };
 
-type CountryCodesResponse = {
-  data?: Array<{ name?: string; code?: string; dial_code?: string }>;
+type CountryRecord = {
+  name?: string;
+  flag?: string;
+  alpha2Code?: string;
+  callingCodes?: string[];
+};
+
+type CountriesResponse = {
+  data?: CountryRecord[];
 };
 
 const fallbackCountryCodes: CountryCodeOption[] = [
@@ -26,7 +32,8 @@ const fallbackCountryCodes: CountryCodeOption[] = [
   option("AU", "Australia", "+61"),
 ];
 
-let countryCodesRequest: Promise<CountryCodeOption[]> | null = null;
+let defaultCountriesRequest: Promise<CountryCodeOption[]> | null = null;
+let searchRequest = 0;
 
 function option(code: string, name: string, dialCode: string): CountryCodeOption {
   return { value: code, label: dialCode, dialCode, name, flag: flagEmoji(code) };
@@ -39,31 +46,58 @@ function flagEmoji(iso: string) {
     .join("");
 }
 
-function loadCountryCodes() {
-  if (!countryCodesRequest) {
-    countryCodesRequest = fetch(COUNTRY_CODES_URL)
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Country codes request failed");
-        const body = (await response.json()) as CountryCodesResponse;
-        const codes = (body.data ?? [])
-          .map((country) => {
-            const code = country.code?.trim().toUpperCase() ?? "";
-            const name = country.name?.trim() ?? "";
-            const dialCode = country.dial_code?.trim() ?? "";
-            if (!/^[A-Z]{2}$/.test(code) || !name || !/^\+\d/.test(dialCode)) return null;
-            return option(code, name, dialCode);
-          })
-          .filter((country): country is CountryCodeOption => country !== null)
-          .sort((a, b) => a.name.localeCompare(b.name));
-        if (!codes.length) throw new Error("Country codes response was empty");
-        return codes;
-      })
-      .catch((error) => {
-        countryCodesRequest = null;
-        throw error;
+function toCountryOption(country: CountryRecord): CountryCodeOption | null {
+  const code = country.alpha2Code?.trim().toUpperCase() ?? "";
+  const name = country.name?.trim() ?? "";
+  const digits = (country.callingCodes ?? []).map((item) => item.replace(/\D/g, "")).find(Boolean) ?? "";
+  if (!/^[A-Z]{2}$/.test(code) || !name || !digits) return null;
+  return {
+    value: code,
+    label: `+${digits}`,
+    dialCode: `+${digits}`,
+    name,
+    flag: country.flag || flagEmoji(code),
+  };
+}
+
+async function fetchCountries(search?: string) {
+  const params = new URLSearchParams();
+  if (search) params.set("search", search);
+  else params.set("limit", "10");
+  const response = await fetch(`/api/countries?${params}`);
+  if (!response.ok) throw new Error("Country request failed");
+  const body = (await response.json()) as CountriesResponse;
+  return (body.data ?? [])
+    .map(toCountryOption)
+    .filter((country): country is CountryCodeOption => country !== null);
+}
+
+function loadDefaultCountries() {
+  if (!defaultCountriesRequest) {
+    defaultCountriesRequest = fetchCountries()
+      .then((codes) => (codes.length ? codes : fallbackCountryCodes))
+      .catch(() => {
+        defaultCountriesRequest = null;
+        return fallbackCountryCodes;
       });
   }
-  return countryCodesRequest;
+  return defaultCountriesRequest;
+}
+
+function loadCountryOptions(input: string) {
+  const query = input.trim();
+  if (!query) return loadDefaultCountries();
+
+  const requestId = ++searchRequest;
+  return new Promise<CountryCodeOption[]>((resolve) => {
+    setTimeout(() => {
+      if (requestId !== searchRequest) {
+        resolve([]);
+        return;
+      }
+      fetchCountries(query).then(resolve).catch(() => resolve([]));
+    }, 300);
+  });
 }
 
 const selectStyles: StylesConfig<CountryCodeOption, false> = {
@@ -119,32 +153,14 @@ export function EnquiryPhoneField({
   onPhoneChange: (phone: string) => void;
 }) {
   const instanceId = useId();
-  const [options, setOptions] = useState(fallbackCountryCodes);
-  const [loading, setLoading] = useState(true);
   const [portal, setPortal] = useState<HTMLElement | null>(null);
+  const [selected, setSelected] = useState<CountryCodeOption>(
+    () => fallbackCountryCodes.find((item) => item.value === country) ?? option(country, country, "+91"),
+  );
 
   useEffect(() => {
     setPortal(document.body);
-    let active = true;
-    loadCountryCodes()
-      .then((codes) => {
-        if (active) setOptions(codes);
-      })
-      .catch(() => {
-        // Keep the short fallback list if the country API is unavailable.
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
   }, []);
-
-  const selected =
-    options.find((item) => item.value === country) ??
-    fallbackCountryCodes.find((item) => item.value === country) ??
-    null;
 
   return (
     <div
@@ -153,31 +169,25 @@ export function EnquiryPhoneField({
       }`}
     >
       <div className="w-[7.75rem] shrink-0">
-        <Select<CountryCodeOption, false>
+        <AsyncSelect<CountryCodeOption, false>
           instanceId={`${instanceId}-code`}
           inputId={`${id}-country`}
           aria-label="Country code"
-          options={options}
           value={selected}
-          isLoading={loading}
+          defaultOptions
+          cacheOptions
+          loadOptions={loadCountryOptions}
           isSearchable
           placeholder="+91"
           styles={selectStyles}
           menuPortalTarget={portal}
           menuPosition="fixed"
           menuPlacement="auto"
+          filterOption={() => true}
           onChange={(next) => {
-            if (next) onCountryChange(next.value, next.dialCode);
-          }}
-          filterOption={(candidate, rawQuery) => {
-            const query = rawQuery.trim().toLowerCase();
-            if (!query) return true;
-            const item = candidate.data;
-            return (
-              item.name.toLowerCase().includes(query) ||
-              item.dialCode.replace(/\s/g, "").includes(query.replace(/\s/g, "")) ||
-              item.value.toLowerCase().includes(query)
-            );
+            if (!next) return;
+            setSelected(next);
+            onCountryChange(next.value, next.dialCode);
           }}
           formatOptionLabel={(item, { context }) =>
             context === "menu" ? (

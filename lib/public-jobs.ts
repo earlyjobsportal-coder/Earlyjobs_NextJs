@@ -1,6 +1,6 @@
 import { cache } from "react";
 import type { JobListing } from "@/components/jobs/listing";
-import { expandJobShortId, isPublicJobId, jobHref, parseJobShortId } from "@/lib/job-path";
+import { expandJobShortId, globalJobHref, isPublicJobId, jobHref, parseJobShortId } from "@/lib/job-path";
 import { portalApiUrl } from "@/lib/portal-api";
 
 const JOBS_ENDPOINT = portalApiUrl("/public/jobs");
@@ -40,6 +40,14 @@ type PublicJob = {
   companyName: string;
   brandName?: string;
   companyLogoUrl?: string;
+  isGlobalJob?: boolean;
+  id?: string;
+  companyId?: { logoUrl?: string; name?: string } | string;
+  workMode?: string;
+  locations?: Array<{ label?: string; city?: string }>;
+  experienceYears?: { typicalMin?: number; typicalMax?: number };
+  hiringGoal?: { min?: number; max?: number };
+  baseSalary?: { min?: number; max?: number; currency?: string; period?: string };
 };
 
 type JobsResponse = {
@@ -152,6 +160,82 @@ function postedLabel(createdAt: string) {
   if (weeks < 5) return weeks === 1 ? "1w ago" : `${weeks}w ago`;
   const months = Math.floor(days / 30);
   return months <= 1 ? "1mo ago" : `${months}mo ago`;
+}
+
+function globalPlace(job: PublicJob) {
+  const place = job.locations?.[0];
+  const city = place?.city?.trim() ?? "";
+  const label = place?.label?.trim() ?? "";
+  if (city && city.length > 2) return city;
+  return label || city;
+}
+
+function globalEmployment(value: string) {
+  const labels: Record<string, string> = {
+    FULL_TIME: "Full-time",
+    PART_TIME: "Part-time",
+    INTERNSHIP: "Internship",
+    CONTRACT: "Contract",
+    TEMPORARY: "Temporary",
+  };
+  return labels[value] || "";
+}
+
+function globalMode(value: string) {
+  const modes: Record<string, string> = {
+    ON_SITE: "on-site",
+    REMOTE: "remote",
+    HYBRID: "hybrid",
+  };
+  return formatWorkType(modes[value] || "");
+}
+
+function globalSalary(salary?: { min?: number; max?: number; currency?: string; period?: string }) {
+  if (!salary || (salary.min == null && salary.max == null)) return "Not disclosed";
+  const currency = (salary.currency || "INR").toUpperCase();
+  const period = (salary.period || "").toUpperCase();
+  const frequency = period === "YEAR" ? "yearly" : period === "MONTH" ? "monthly" : period === "DAY" ? "daily" : "";
+  if (currency === "INR") return formatSalary(Number(salary.min), Number(salary.max), frequency);
+
+  const symbol = currency === "USD" ? "$" : currency === "EUR" ? "€" : currency === "GBP" ? "£" : `${currency} `;
+  const low = Number.isFinite(salary.min) ? Number(salary.min) : Number(salary.max);
+  const high = Number.isFinite(salary.max) ? Number(salary.max) : low;
+  const suffix = frequency === "yearly" ? " /yr" : frequency === "monthly" ? " /mo" : frequency === "daily" ? " /day" : "";
+  const amount = (value: number) => `${symbol}${value.toLocaleString("en-US")}`;
+  if (low === high) return `${amount(low)}${suffix}`;
+  return `${amount(low)}–${amount(high)}${suffix}`;
+}
+
+function globalOpenings(goal?: { min?: number; max?: number }) {
+  const count = goal?.max ?? goal?.min;
+  if (!Number.isFinite(count) || !count) return "";
+  return formatOpenings(count);
+}
+
+function emptyListing(job: PublicJob, index: number): JobListing {
+  const id = String(job._id || job.id || job.jobId || `global-job-${index}`);
+  const company = typeof job.companyId === "object" && job.companyId ? job.companyId : undefined;
+  const minExperience = Number.isFinite(job.experienceYears?.typicalMin) ? job.experienceYears!.typicalMin! : 0;
+  const maxExperience = Number.isFinite(job.experienceYears?.typicalMax)
+    ? job.experienceYears!.typicalMax!
+    : minExperience;
+  return {
+    id,
+    jobId: id,
+    title: job.title || "",
+    company: company?.name || "",
+    logoUrl: company?.logoUrl,
+    location: globalPlace(job),
+    type: globalEmployment(job.employmentType),
+    mode: globalMode(job.workMode || ""),
+    experience: job.experienceYears ? formatExperience(minExperience, maxExperience) : "",
+    minExperience,
+    maxExperience,
+    openings: globalOpenings(job.hiringGoal),
+    salary: globalSalary(job.baseSalary),
+    posted: postedLabel(job.createdAt),
+    empty: true,
+  };
 }
 
 function toListing(job: PublicJob): JobListing {
@@ -536,6 +620,10 @@ export async function getPublishedJobs(page = 1, filters?: JobQuery): Promise<Pu
 
   const jobs: JobListing[] = [];
   for (const job of body.data.jobs) {
+    if (job?.isGlobalJob === true) {
+      jobs.push(emptyListing(job, jobs.length));
+      continue;
+    }
     if (!job?.jobId || !job.title) continue;
     try {
       jobs.push(toListing(job));
@@ -601,7 +689,7 @@ async function fetchPublishedJobsPage(page: number) {
 
 /** Sitemap crawl only — sequential pages, never parallel, never used on slug resolve. */
 async function listPublishedJobRefs() {
-  const refs: { jobId: string; title: string; createdAt?: string }[] = [];
+  const refs: { jobId: string; title: string; createdAt?: string; global?: boolean }[] = [];
   let page = 1;
   let totalPages = 1;
   while (page <= totalPages && page <= CRAWL_MAX_PAGES) {
@@ -609,6 +697,10 @@ async function listPublishedJobRefs() {
     if (!body) break;
     totalPages = body.totalPages || 1;
     for (const job of body.data?.jobs ?? []) {
+      if (job.isGlobalJob === true) {
+        if (job._id && job.title) refs.push({ jobId: job._id, title: job.title, createdAt: job.createdAt, global: true });
+        continue;
+      }
       const jobId = job.jobId || job._id;
       if (!jobId || !job.title) continue;
       refs.push({ jobId, title: job.title, createdAt: job.createdAt });
@@ -658,7 +750,7 @@ export async function listPublishedJobPaths(): Promise<{ path: string; lastModif
     for (const job of refs) {
       const lastModified = job.createdAt ? new Date(job.createdAt) : undefined;
       paths.push({
-        path: jobHref({ title: job.title, jobId: job.jobId }),
+        path: job.global ? globalJobHref(job) : jobHref({ title: job.title, jobId: job.jobId }),
         lastModified: lastModified && !Number.isNaN(lastModified.getTime()) ? lastModified : undefined,
       });
     }

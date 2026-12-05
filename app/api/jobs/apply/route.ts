@@ -3,6 +3,7 @@ import { isPublicJobId } from "@/lib/job-path";
 import { portalApiUrl } from "@/lib/portal-api";
 
 const APPLY_ENDPOINT = portalApiUrl("/public/jobs/apply");
+const GLOBAL_APPLY_ENDPOINT = portalApiUrl("/global/public/apply");
 
 const applyHeaders = {
   Referer: "https://www.earlyjobs.ai/",
@@ -84,8 +85,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Resume must be 3MB or smaller" }, { status: 400 });
   }
 
+  const endpoint = new URL(request.url).searchParams.get("global") === "1" ? GLOBAL_APPLY_ENDPOINT : APPLY_ENDPOINT;
+
   const response = file
-    ? await fetch(APPLY_ENDPOINT, {
+    ? await fetch(endpoint, {
         method: "POST",
         headers: applyHeaders,
         body: (() => {
@@ -110,7 +113,7 @@ export async function POST(request: Request) {
           return form;
         })(),
       })
-    : await fetch(APPLY_ENDPOINT, {
+    : await fetch(endpoint, {
         method: "POST",
         headers: {
           ...applyHeaders,

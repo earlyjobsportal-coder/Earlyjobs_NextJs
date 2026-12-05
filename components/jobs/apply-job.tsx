@@ -156,11 +156,15 @@ export function ApplyJob({
   title,
   open,
   external,
+  label = "Apply",
+  global = false,
 }: {
   jobId: string;
   title: string;
   open: boolean;
   external: boolean;
+  label?: string;
+  global?: boolean;
 }) {
   const [shown, setShown] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -252,7 +256,7 @@ export function ApplyJob({
     setSubmitting(true);
     const started = Date.now();
     try {
-      const response = await fetch("/api/jobs/apply", { method: "POST", body });
+      const response = await fetch(global ? "/api/jobs/apply?global=1" : "/api/jobs/apply", { method: "POST", body });
       const result = (await response.json().catch(() => ({}))) as { status?: string; message?: string };
       if (requestId.current !== id) return;
       const ok = result.status === "success";
@@ -320,7 +324,7 @@ export function ApplyJob({
         onClick={openDialog}
         className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-[6px] bg-brand px-5 text-[13px] font-medium text-white"
       >
-        Apply
+        {label}
       </button>
       {shown
         ? createPortal(

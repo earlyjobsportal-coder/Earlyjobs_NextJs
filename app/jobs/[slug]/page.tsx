@@ -11,6 +11,8 @@ import {
   jobPostingSchema,
   seoCityLabel,
 } from "@/lib/job-posting";
+import { GlobalJobPage } from "@/components/jobs/global-job-page";
+import { getGlobalPublicJob, globalJobIdFromSlug } from "@/lib/global-job";
 import { jobHref, jobNavHref, jobSlug } from "@/lib/job-path";
 import { pageMetadata } from "@/lib/page-metadata";
 import { getPublicJob, jobsPageHref, resolveJobIdFromSlug } from "@/lib/public-jobs";
@@ -87,7 +89,24 @@ export async function generateMetadata({
   // burns Fluid CPU on every Googlebot hit. Slug/shortId resolve is enough.
   const jobId = await resolveJobIdFromSlug(slug);
   const job = jobId ? await getPublicJob(jobId) : null;
-  if (!job) return { title: { absolute: "Job | EarlyJobs" }, robots: { index: false, follow: false } };
+  if (!job) {
+    const globalId = globalJobIdFromSlug(slug);
+    const globalJob = globalId ? await getGlobalPublicJob(globalId) : null;
+    if (!globalJob) return { title: { absolute: "Job | EarlyJobs" }, robots: { index: false, follow: false } };
+    const description = (globalJob.description || globalJob.companyDescription || globalJob.title).replace(/\s+/g, " ").slice(0, 160);
+    return pageMetadata({
+      path: globalJob.path,
+      title: `${globalJob.title} | EarlyJobs`,
+      description,
+      ogTitle: globalJob.title,
+      ogDescription: description,
+      image: globalJob.logoUrl || "/images/logo.png",
+      imageAlt: globalJob.company || globalJob.title,
+      twitterTitle: globalJob.title,
+      twitterDescription: description,
+      twitterCard: globalJob.logoUrl ? "summary_large_image" : "summary",
+    });
+  }
   const role = cleanJobTitle(job.title, job.baseTitle, job.city, seoCityLabel(job));
   const city = seoCityLabel(job);
   const metaTitle = city ? `${role} Jobs in ${city} | EarlyJobs` : `${role} Jobs | EarlyJobs`;
@@ -124,7 +143,14 @@ export default async function JobPage({
   const { slug } = await params;
   const jobId = await resolveJobIdFromSlug(slug);
   const job = jobId ? await getPublicJob(jobId) : null;
-  if (!job) notFound();
+  if (!job) {
+    const globalId = globalJobIdFromSlug(slug);
+    const globalJob = globalId ? await getGlobalPublicJob(globalId) : null;
+    if (!globalJob) notFound();
+    const canonical = globalJob.path.slice("/jobs/".length);
+    if (slug !== canonical) redirect(globalJob.path);
+    return <GlobalJobPage job={globalJob} />;
+  }
 
   const canonical = jobSlug(job);
   // Only rewrite mistyped/legacy path segments. CleanJobUrl strips leftover ?jid=.

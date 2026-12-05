@@ -24,6 +24,11 @@ export function jobHref(job: { title: string; jobId: string }) {
   return `/jobs/${jobSlug(job)}`;
 }
 
+/** Global jobs keep the raw id in the path so they never share a short id with an existing job. */
+export function globalJobHref(job: { title: string; jobId: string }) {
+  return `/jobs/${pathPart(job.title, "job")}-${job.jobId}`;
+}
+
 /** Soft-nav helper: short path + jid so the detail page skips the published-list scan. */
 export function jobNavHref(job: { title: string; jobId: string }) {
   return `${jobHref(job)}?jid=${encodeURIComponent(job.jobId)}`;
